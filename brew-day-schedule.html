@@ -1,0 +1,2444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Brew Day Schedule</title>
+<style>
+/* ============================================
+   CSS DESIGN SYSTEM & LAYOUT
+   ============================================ */
+:root {
+  /* Backgrounds */
+  --bg-page: #f5f0eb;
+  --bg-card: #ffffff;
+  --bg-header: #2c2c2c;
+  --bg-input: #fafafa;
+
+  /* Phase colors */
+  --phase-prep: #6b8fa3;
+  --phase-mash: #d4a24e;
+  --phase-sparge: #e8c97a;
+  --phase-boil: #c45d2c;
+  --phase-chill: #4a90b8;
+  --phase-pitch: #5a9e6f;
+  --phase-cleanup: #8b8b8b;
+
+  /* Status colors */
+  --color-ok: #2d8a4e;
+  --color-warn: #d4a017;
+  --color-alert: #c0392b;
+  --color-active: #f0c040;
+
+  /* Text */
+  --text-primary: #1a1a1a;
+  --text-secondary: #6b6b6b;
+  --text-on-dark: #f0f0f0;
+  --text-on-phase: #ffffff;
+
+  /* Spacing & Radius */
+  --gap: 12px;
+  --radius: 10px;
+  --radius-sm: 6px;
+
+  /* Fonts */
+  --font-body: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'SF Mono', 'Fira Code', 'Courier New', monospace;
+}
+
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+html { font-size: 15px; -webkit-text-size-adjust: 100%; }
+body {
+  font-family: var(--font-body);
+  background: var(--bg-page);
+  color: var(--text-primary);
+  line-height: 1.5;
+  min-height: 100dvh;
+  overflow-x: hidden;
+}
+
+/* ---- Utility ---- */
+.hidden { display: none !important; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); border: 0; }
+
+/* ---- App Shell ---- */
+#app-header {
+  background: var(--bg-header);
+  color: var(--text-on-dark);
+  padding: 14px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  box-shadow: 0 2px 8px rgba(0,0,0,.25);
+}
+#app-header h1 { font-size: 18px; font-weight: 700; letter-spacing: .3px; }
+#app-header .header-controls { display: flex; gap: 10px; align-items: center; }
+#app-header button {
+  background: rgba(255,255,255,.12);
+  border: 1px solid rgba(255,255,255,.18);
+  color: var(--text-on-dark);
+  border-radius: var(--radius-sm);
+  padding: 7px 14px;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background .15s;
+}
+#app-header button:hover { background: rgba(255,255,255,.22); }
+
+/* ---- Sticky Timer Bar (Active Mode) ---- */
+#timer-bar {
+  background: var(--bg-header);
+  color: var(--text-on-dark);
+  padding: 10px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky;
+  top: 54px;
+  z-index: 99;
+  border-bottom: 3px solid var(--color-active);
+  gap: 12px;
+  flex-wrap: wrap;
+}
+#timer-bar .timer-step-name { font-size: 14px; font-weight: 600; opacity: .85; }
+#timer-bar .timer-display {
+  font-family: var(--font-mono);
+  font-size: 36px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  min-width: 160px;
+  text-align: center;
+  transition: color .8s;
+}
+#timer-bar .timer-display.green { color: #5adf7a; }
+#timer-bar .timer-display.yellow { color: #f5d75a; }
+#timer-bar .timer-display.red { color: #ff5a5a; }
+#timer-bar .timer-display.flash { animation: timerFlash .5s infinite alternate; }
+@keyframes timerFlash { from { opacity: 1; } to { opacity: .3; } }
+
+#timer-bar .timer-controls { display: flex; gap: 8px; align-items: center; }
+#timer-bar .timer-controls button {
+  background: rgba(255,255,255,.12);
+  border: 1px solid rgba(255,255,255,.2);
+  color: var(--text-on-dark);
+  border-radius: var(--radius-sm);
+  padding: 8px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  min-width: 44px;
+  min-height: 44px;
+  transition: background .15s;
+}
+#timer-bar .timer-controls button:hover { background: rgba(255,255,255,.25); }
+#timer-bar .timer-controls button.btn-pause { background: rgba(240,192,64,.3); border-color: rgba(240,192,64,.5); }
+#timer-bar .timer-controls button.btn-skip { background: rgba(255,90,90,.2); border-color: rgba(255,90,90,.35); }
+#timer-bar .timer-controls button.btn-back { background: rgba(100,180,255,.2); border-color: rgba(100,180,255,.35); }
+#timer-bar .timer-next { font-size: 12px; opacity: .65; width: 100%; text-align: center; }
+
+/* Paused overlay */
+#timer-bar.paused .timer-display { animation: timerFlash 1.2s infinite alternate; color: var(--color-warn); }
+#timer-bar .paused-badge {
+  background: var(--color-warn);
+  color: #1a1a1a;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 3px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+/* ---- Container ---- */
+.container {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: var(--gap);
+}
+
+/* ---- Cards ---- */
+.card {
+  background: var(--bg-card);
+  border-radius: var(--radius);
+  padding: 20px;
+  margin-bottom: var(--gap);
+  box-shadow: 0 1px 4px rgba(0,0,0,.06);
+}
+.card h2 {
+  font-size: 16px;
+  font-weight: 700;
+  margin-bottom: 14px;
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.card h2 .phase-dot {
+  width: 12px; height: 12px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+}
+.card h3 { font-size: 14px; font-weight: 600; margin: 14px 0 8px; color: var(--text-secondary); }
+
+/* ---- Form Elements ---- */
+.form-row {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+  align-items: flex-end;
+}
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  min-width: 120px;
+}
+.form-group label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: .4px;
+}
+.form-group input,
+.form-group select {
+  padding: 10px 12px;
+  border: 1.5px solid #ddd;
+  border-radius: var(--radius-sm);
+  font-size: 15px;
+  font-family: var(--font-body);
+  background: var(--bg-input);
+  color: var(--text-primary);
+  min-height: 44px;
+  transition: border-color .15s;
+}
+.form-group input:focus,
+.form-group select:focus {
+  outline: none;
+  border-color: var(--phase-mash);
+  box-shadow: 0 0 0 3px rgba(212,162,78,.15);
+}
+.form-group input[type="number"] { font-family: var(--font-mono); }
+.form-group input.invalid { border-color: var(--color-alert); background: #fff5f5; }
+.form-group .hint { font-size: 11px; color: var(--text-secondary); }
+
+/* Toggle switch */
+.toggle-wrap { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.toggle {
+  position: relative;
+  width: 48px; height: 28px;
+  background: #ccc;
+  border-radius: 14px;
+  cursor: pointer;
+  transition: background .2s;
+  flex-shrink: 0;
+}
+.toggle.on { background: var(--color-ok); }
+.toggle::after {
+  content: '';
+  position: absolute;
+  top: 3px; left: 3px;
+  width: 22px; height: 22px;
+  background: #fff;
+  border-radius: 50%;
+  transition: transform .2s;
+  box-shadow: 0 1px 3px rgba(0,0,0,.2);
+}
+.toggle.on::after { transform: translateX(20px); }
+
+/* ---- Buttons ---- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 12px 20px;
+  border: none;
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+  font-weight: 600;
+  font-family: var(--font-body);
+  cursor: pointer;
+  min-height: 48px;
+  min-width: 48px;
+  transition: background .15s, transform .1s;
+  touch-action: manipulation;
+}
+.btn:active { transform: scale(.97); }
+.btn-primary { background: var(--phase-mash); color: #fff; }
+.btn-primary:hover { background: #c49340; }
+.btn-secondary { background: #e8e8e8; color: var(--text-primary); }
+.btn-secondary:hover { background: #ddd; }
+.btn-danger { background: var(--color-alert); color: #fff; }
+.btn-danger:hover { background: #a93226; }
+.btn-sm { padding: 8px 14px; font-size: 13px; min-height: 40px; }
+.btn-block { width: 100%; }
+.btn-icon { padding: 8px; background: none; border: 1.5px solid #ddd; color: var(--text-secondary); border-radius: var(--radius-sm); }
+.btn-icon:hover { background: #f5f5f5; }
+
+/* ---- Repeatable Row ---- */
+.repeatable-row {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+  padding: 10px;
+  background: #fafafa;
+  border-radius: var(--radius-sm);
+  margin-bottom: 8px;
+  border: 1px solid #eee;
+  flex-wrap: wrap;
+}
+.repeatable-row .form-group { min-width: 80px; }
+.repeatable-row .btn-remove {
+  width: 36px; height: 36px;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 18px;
+  line-height: 1;
+  flex-shrink: 0;
+  align-self: center;
+}
+
+/* ---- Preset Chips ---- */
+.preset-bar {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+.preset-chip {
+  padding: 8px 16px;
+  border: 1.5px solid #ddd;
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  background: #fff;
+  color: var(--text-primary);
+  transition: all .15s;
+  min-height: 40px;
+}
+.preset-chip:hover { border-color: var(--phase-mash); color: var(--phase-mash); }
+.preset-chip.active { background: var(--phase-mash); color: #fff; border-color: var(--phase-mash); }
+
+/* ---- Timeline ---- */
+.timeline { padding: 0 0 20px; }
+.timeline-step {
+  position: relative;
+  padding: 14px 16px 14px 48px;
+  margin-bottom: 2px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-card);
+  border: 2px solid transparent;
+  cursor: pointer;
+  transition: border-color .2s, box-shadow .2s;
+}
+.timeline-step::before {
+  content: '';
+  position: absolute;
+  left: 18px; top: 0; bottom: 0;
+  width: 3px;
+  background: #e0e0e0;
+}
+.timeline-step:first-child::before { top: 50%; }
+.timeline-step:last-child::before { bottom: 50%; }
+.timeline-step .step-dot {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 20px; height: 20px;
+  border-radius: 50%;
+  border: 3px solid #ccc;
+  background: #fff;
+  z-index: 1;
+  transition: all .2s;
+}
+.timeline-step .step-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.timeline-step .step-name { font-size: 14px; font-weight: 600; }
+.timeline-step .step-meta { font-size: 12px; color: var(--text-secondary); display: flex; gap: 10px; }
+.timeline-step .step-duration { font-family: var(--font-mono); font-size: 13px; font-weight: 600; white-space: nowrap; }
+.timeline-step .step-details {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #eee;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.timeline-step .step-subitems { margin-top: 8px; }
+.timeline-step .step-subitem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  font-size: 13px;
+}
+.timeline-step .step-subitem .sub-time {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  min-width: 55px;
+  color: var(--phase-boil);
+}
+
+/* Timeline states */
+.timeline-step.upcoming { opacity: .65; }
+.timeline-step.active {
+  border-color: var(--color-active);
+  box-shadow: 0 0 0 3px rgba(240,192,64,.25), 0 2px 8px rgba(0,0,0,.08);
+  opacity: 1;
+}
+.timeline-step.active .step-dot {
+  background: var(--color-active);
+  border-color: var(--color-active);
+  box-shadow: 0 0 8px rgba(240,192,64,.5);
+  animation: dotPulse 2s infinite;
+}
+@keyframes dotPulse {
+  0%, 100% { box-shadow: 0 0 4px rgba(240,192,64,.4); }
+  50% { box-shadow: 0 0 12px rgba(240,192,64,.8); }
+}
+.timeline-step.completed { opacity: .75; }
+.timeline-step.completed .step-dot {
+  background: var(--color-ok);
+  border-color: var(--color-ok);
+}
+.timeline-step.completed .step-dot::after {
+  content: '✓';
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+}
+.timeline-step.skipped { opacity: .4; text-decoration: line-through; }
+.timeline-step.skipped .step-dot { background: #ccc; border-color: #aaa; }
+
+/* Phase-colored dots */
+.timeline-step[data-phase="prep"] .step-dot { border-color: var(--phase-prep); }
+.timeline-step[data-phase="prep"].active .step-dot, .timeline-step[data-phase="prep"].completed .step-dot { background: var(--phase-prep); border-color: var(--phase-prep); }
+.timeline-step[data-phase="mash"] .step-dot { border-color: var(--phase-mash); }
+.timeline-step[data-phase="mash"].active .step-dot, .timeline-step[data-phase="mash"].completed .step-dot { background: var(--phase-mash); border-color: var(--phase-mash); }
+.timeline-step[data-phase="sparge"] .step-dot { border-color: var(--phase-sparge); }
+.timeline-step[data-phase="sparge"].active .step-dot, .timeline-step[data-phase="sparge"].completed .step-dot { background: var(--phase-sparge); border-color: var(--phase-sparge); }
+.timeline-step[data-phase="boil"] .step-dot { border-color: var(--phase-boil); }
+.timeline-step[data-phase="boil"].active .step-dot, .timeline-step[data-phase="boil"].completed .step-dot { background: var(--phase-boil); border-color: var(--phase-boil); }
+.timeline-step[data-phase="chill"] .step-dot { border-color: var(--phase-chill); }
+.timeline-step[data-phase="chill"].active .step-dot, .timeline-step[data-phase="chill"].completed .step-dot { background: var(--phase-chill); border-color: var(--phase-chill); }
+.timeline-step[data-phase="pitch"] .step-dot { border-color: var(--phase-pitch); }
+.timeline-step[data-phase="pitch"].active .step-dot, .timeline-step[data-phase="pitch"].completed .step-dot { background: var(--phase-pitch); border-color: var(--phase-pitch); }
+.timeline-step[data-phase="cleanup"] .step-dot { border-color: var(--phase-cleanup); }
+.timeline-step[data-phase="cleanup"].active .step-dot, .timeline-step[data-phase="cleanup"].completed .step-dot { background: var(--phase-cleanup); border-color: var(--phase-cleanup); }
+
+/* ---- Logging Panel ---- */
+.log-panel {
+  background: var(--bg-card);
+  border-radius: var(--radius);
+  padding: 16px;
+  margin-top: var(--gap);
+  border: 2px solid #e8e8e8;
+}
+.log-panel h3 { font-size: 14px; font-weight: 700; margin-bottom: 10px; }
+.log-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid #f0f0f0;
+  flex-wrap: wrap;
+}
+.log-row:last-child { border-bottom: none; }
+.log-row .log-label { font-size: 13px; font-weight: 600; min-width: 130px; color: var(--text-secondary); }
+.log-row .log-planned { font-size: 13px; color: var(--text-secondary); min-width: 80px; font-family: var(--font-mono); }
+.log-row input {
+  padding: 8px 10px;
+  border: 1.5px solid #ddd;
+  border-radius: var(--radius-sm);
+  font-size: 15px;
+  font-family: var(--font-mono);
+  min-height: 44px;
+  width: 100px;
+  background: var(--bg-input);
+}
+.log-row input:focus { outline: none; border-color: var(--phase-mash); box-shadow: 0 0 0 3px rgba(212,162,78,.15); }
+.log-row .log-delta {
+  font-size: 13px;
+  font-weight: 700;
+  font-family: var(--font-mono);
+  min-width: 60px;
+}
+.log-row .log-delta.ok { color: var(--color-ok); }
+.log-row .log-delta.warn { color: var(--color-warn); }
+.log-row .log-delta.bad { color: var(--color-alert); }
+
+.log-row textarea {
+  width: 100%;
+  min-height: 60px;
+  padding: 10px;
+  border: 1.5px solid #ddd;
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+  font-family: var(--font-body);
+  resize: vertical;
+  background: var(--bg-input);
+}
+.log-row textarea:focus { outline: none; border-color: var(--phase-mash); box-shadow: 0 0 0 3px rgba(212,162,78,.15); }
+
+/* Quick-value chips */
+.quick-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.quick-chip {
+  padding: 6px 12px;
+  border: 1px solid #ddd;
+  border-radius: 14px;
+  font-size: 12px;
+  font-family: var(--font-mono);
+  cursor: pointer;
+  background: #fff;
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+}
+.quick-chip:hover { background: #f0f0f0; border-color: #bbb; }
+
+/* ---- Summary / KPI Cards ---- */
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--gap);
+  margin-bottom: var(--gap);
+}
+.kpi-card {
+  background: var(--bg-card);
+  border-radius: var(--radius);
+  padding: 18px;
+  box-shadow: 0 1px 4px rgba(0,0,0,.06);
+  text-align: center;
+}
+.kpi-card .kpi-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: var(--text-secondary); margin-bottom: 4px; }
+.kpi-card .kpi-value { font-size: 28px; font-weight: 700; font-family: var(--font-mono); }
+.kpi-card .kpi-sub { font-size: 12px; margin-top: 2px; }
+.kpi-card .kpi-sub.ok { color: var(--color-ok); }
+.kpi-card .kpi-sub.warn { color: var(--color-warn); }
+.kpi-card .kpi-sub.bad { color: var(--color-alert); }
+
+.summary-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.summary-table th {
+  text-align: left;
+  padding: 8px 10px;
+  border-bottom: 2px solid #ddd;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: .4px;
+  color: var(--text-secondary);
+}
+.summary-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid #f0f0f0;
+}
+.summary-table td.mono { font-family: var(--font-mono); }
+
+/* Export buttons row */
+.export-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+
+/* ---- Settings Drawer ---- */
+#settings-drawer {
+  position: fixed;
+  top: 0; right: -360px;
+  width: 340px;
+  max-width: 90vw;
+  height: 100dvh;
+  background: var(--bg-card);
+  box-shadow: -4px 0 20px rgba(0,0,0,.15);
+  z-index: 200;
+  padding: 20px;
+  overflow-y: auto;
+  transition: right .25s ease;
+}
+#settings-drawer.open { right: 0; }
+#settings-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,.3);
+  z-index: 199;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .25s;
+}
+#settings-overlay.open { opacity: 1; pointer-events: auto; }
+#settings-drawer h2 { font-size: 18px; margin-bottom: 16px; }
+.setting-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 0;
+  border-bottom: 1px solid #f0f0f0;
+}
+.setting-row .setting-label { font-size: 14px; }
+.setting-row .setting-hint { font-size: 11px; color: var(--text-secondary); }
+.setting-row input[type="range"] { width: 100px; }
+.setting-row input[type="number"] {
+  width: 70px;
+  padding: 6px 8px;
+  border: 1.5px solid #ddd;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-mono);
+  font-size: 14px;
+  text-align: center;
+}
+
+/* ---- Confirm Modal ---- */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,.45);
+  z-index: 300;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+.modal-box {
+  background: var(--bg-card);
+  border-radius: var(--radius);
+  padding: 24px;
+  max-width: 360px;
+  width: 100%;
+  box-shadow: 0 8px 30px rgba(0,0,0,.2);
+}
+.modal-box h3 { font-size: 16px; margin-bottom: 10px; }
+.modal-box p { font-size: 14px; color: var(--text-secondary); margin-bottom: 16px; }
+.modal-box .modal-actions { display: flex; gap: 10px; justify-content: flex-end; }
+
+/* ---- Responsive ---- */
+@media (max-width: 600px) {
+  .form-row { flex-direction: column; }
+  .form-group { min-width: 100%; }
+  #timer-bar .timer-display { font-size: 28px; }
+  .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+  .repeatable-row { flex-direction: column; align-items: stretch; }
+  .repeatable-row .btn-remove { align-self: flex-end; }
+}
+
+@media print {
+  body { background: #fff; }
+  #app-header, #timer-bar, .btn, .export-row, #settings-drawer, #settings-overlay { display: none !important; }
+  .card { box-shadow: none; border: 1px solid #ddd; break-inside: avoid; }
+  .kpi-card { border: 1px solid #ddd; box-shadow: none; }
+}
+</style>
+</head>
+<body>
+
+<!-- ===== HEADER ===== -->
+<header id="app-header">
+  <h1>🍺 Brew Day Schedule</h1>
+  <div class="header-controls">
+    <button id="btn-mute" title="Toggle audio alerts" aria-label="Toggle audio alerts">🔊</button>
+    <button id="btn-settings" title="Settings" aria-label="Open settings">⚙️</button>
+  </div>
+</header>
+
+<!-- ===== STICKY TIMER BAR (active mode only) ===== -->
+<div id="timer-bar" class="hidden">
+  <div>
+    <div class="timer-step-name" id="timer-step-label">—</div>
+  </div>
+  <div class="timer-display green" id="timer-countdown" role="timer" aria-live="off">00:00</div>
+  <div class="timer-controls">
+    <button class="btn-back" id="btn-timer-back" title="Go back to previous step">⏮︎</button>
+    <button class="btn-pause" id="btn-timer-pause" title="Pause">⏸︎</button>
+    <button id="btn-timer-add1" title="Add 1 min">+1m</button>
+    <button id="btn-timer-add5" title="Add 5 min">+5m</button>
+    <button class="btn-skip" id="btn-timer-skip" title="Skip step">⏭︎</button>
+  </div>
+  <div class="timer-next" id="timer-next-label"></div>
+  <div class="paused-badge hidden" id="paused-badge">PAUSED</div>
+</div>
+
+<!-- ===== SETUP VIEW ===== -->
+<div id="view-setup" class="container">
+
+  <!-- Presets -->
+  <div class="card">
+    <h2>Quick Start</h2>
+    <div class="preset-bar">
+      <button class="preset-chip active" data-preset="allgrain">All-Grain</button>
+      <button class="preset-chip" data-preset="biab">BIAB</button>
+      <button class="preset-chip" data-preset="extract">Extract</button>
+      <button class="preset-chip" data-preset="partialmash">Partial Mash</button>
+    </div>
+  </div>
+
+  <!-- Batch Info -->
+  <div class="card">
+    <h2>Batch Info</h2>
+    <div class="form-row">
+      <div class="form-group" style="flex:2">
+        <label for="batch-name">Batch Name</label>
+        <input type="text" id="batch-name" placeholder="e.g. West Coast IPA #7">
+      </div>
+      <div class="form-group">
+        <label for="brew-date">Date</label>
+        <input type="date" id="brew-date">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label for="batch-size">Batch Size</label>
+        <input type="number" id="batch-size" value="5" min="0.5" max="50" step="0.5">
+      </div>
+      <div class="form-group">
+        <label for="batch-unit">Unit</label>
+        <select id="batch-unit">
+          <option value="gal">Gallons</option>
+          <option value="L">Liters</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mash Config -->
+  <div class="card" id="card-mash">
+    <h2><span class="phase-dot" style="background:var(--phase-mash)"></span> Mash</h2>
+    <div class="form-row">
+      <div class="form-group">
+        <label for="strike-vol">Strike Water Vol</label>
+        <input type="number" id="strike-vol" value="4" min="0" step="0.25">
+      </div>
+      <div class="form-group">
+        <label for="strike-temp">Strike Temp</label>
+        <input type="number" id="strike-temp" value="164" min="100" max="212" step="1">
+      </div>
+      <div class="form-group">
+        <label for="temp-unit">Temp Unit</label>
+        <select id="temp-unit">
+          <option value="F">°F</option>
+          <option value="C">°C</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label for="target-mash-ph">Target Mash pH</label>
+        <input type="number" id="target-mash-ph" value="5.35" min="3.0" max="7.0" step="0.01">
+        <div class="hint">Typical range: 5.2 – 5.6</div>
+      </div>
+    </div>
+
+    <h3>Mash Steps</h3>
+    <div id="mash-steps-list">
+      <div class="repeatable-row" data-index="0">
+        <div class="form-group" style="flex:2">
+          <label>Step Name</label>
+          <input type="text" class="mash-step-name" value="Saccharification">
+        </div>
+        <div class="form-group">
+          <label>Temp</label>
+          <input type="number" class="mash-step-temp" value="152" min="100" max="212" step="1">
+        </div>
+        <div class="form-group">
+          <label>Duration (min)</label>
+          <input type="number" class="mash-step-dur" value="60" min="1" max="300" step="1">
+        </div>
+        <button class="btn btn-icon btn-remove" title="Remove step" aria-label="Remove mash step">✕</button>
+      </div>
+    </div>
+    <button class="btn btn-secondary btn-sm" id="btn-add-mash-step">+ Add Mash Step</button>
+
+    <h3>Sparge</h3>
+    <div class="form-row" id="sparge-config">
+      <div class="form-group">
+        <label for="sparge-method">Method</label>
+        <select id="sparge-method">
+          <option value="batch">Batch Sparge</option>
+          <option value="fly">Fly Sparge</option>
+          <option value="none">No Sparge</option>
+        </select>
+      </div>
+      <div class="form-group" id="sparge-vol-group">
+        <label for="sparge-vol">Sparge Vol</label>
+        <input type="number" id="sparge-vol" value="4" min="0" step="0.25">
+      </div>
+      <div class="form-group" id="sparge-temp-group">
+        <label for="sparge-temp">Sparge Temp</label>
+        <input type="number" id="sparge-temp" value="170" min="100" max="212" step="1">
+      </div>
+    </div>
+  </div>
+
+  <!-- Boil Config -->
+  <div class="card">
+    <h2><span class="phase-dot" style="background:var(--phase-boil)"></span> Boil</h2>
+    <div class="form-row">
+      <div class="form-group">
+        <label for="boil-duration">Boil Duration (min)</label>
+        <input type="number" id="boil-duration" value="60" min="0" max="180" step="5">
+      </div>
+    </div>
+
+    <h3>Hop Additions</h3>
+    <div id="hop-additions-list">
+      <div class="repeatable-row" data-index="0">
+        <div class="form-group" style="flex:2">
+          <label>Hop Name</label>
+          <input type="text" class="hop-name" placeholder="e.g. Cascade">
+        </div>
+        <div class="form-group">
+          <label>Amount</label>
+          <input type="number" class="hop-amount" value="1" min="0" step="0.25">
+        </div>
+        <div class="form-group">
+          <label>Unit</label>
+          <select class="hop-unit">
+            <option value="oz">oz</option>
+            <option value="g">g</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Time (min left)</label>
+          <input type="number" class="hop-time" value="60" min="0" max="180" step="1">
+        </div>
+        <button class="btn btn-icon btn-remove" title="Remove" aria-label="Remove hop addition">✕</button>
+      </div>
+    </div>
+    <button class="btn btn-secondary btn-sm" id="btn-add-hop">+ Add Hop</button>
+
+    <h3>Other Boil Additions</h3>
+    <div id="other-additions-list"></div>
+    <button class="btn btn-secondary btn-sm" id="btn-add-other">+ Add Addition</button>
+
+    <h3>Whirlpool / Hop Stand</h3>
+    <div class="form-row">
+      <div class="form-group" style="max-width:200px">
+        <label>Enable</label>
+        <div class="toggle-wrap">
+          <div class="toggle" id="toggle-whirlpool" role="switch" aria-checked="false" tabindex="0"></div>
+          <span id="whirlpool-label">Off</span>
+        </div>
+      </div>
+      <div class="form-group hidden" id="whirlpool-dur-group">
+        <label for="whirlpool-dur">Duration (min)</label>
+        <input type="number" id="whirlpool-dur" value="20" min="1" max="120">
+      </div>
+      <div class="form-group hidden" id="whirlpool-temp-group">
+        <label for="whirlpool-temp">Target Temp</label>
+        <input type="number" id="whirlpool-temp" value="180" min="100" max="212">
+      </div>
+    </div>
+  </div>
+
+  <!-- Fermentation & Post-Boil -->
+  <div class="card">
+    <h2><span class="phase-dot" style="background:var(--phase-pitch)"></span> Fermentation</h2>
+    <div class="form-row">
+      <div class="form-group">
+        <label for="target-og">Target OG</label>
+        <input type="number" id="target-og" value="1.050" min="1.000" max="1.200" step="0.001">
+      </div>
+      <div class="form-group">
+        <label for="chill-method">Chill Method</label>
+        <select id="chill-method">
+          <option value="immersion">Immersion Chiller</option>
+          <option value="counterflow">Counter-Flow Chiller</option>
+          <option value="plate">Plate Chiller</option>
+          <option value="ice">Ice Bath</option>
+          <option value="nochill">No-Chill</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label for="pitch-temp">Pitch Temp</label>
+        <input type="number" id="pitch-temp" value="66" min="32" max="100" step="1">
+      </div>
+      <div class="form-group" style="flex:2">
+        <label for="yeast-strain">Yeast Strain</label>
+        <input type="text" id="yeast-strain" placeholder="e.g. US-05, WLP001">
+      </div>
+      <div class="form-group">
+        <label for="ferm-temp">Ferm Temp</label>
+        <input type="number" id="ferm-temp" value="66" min="32" max="100" step="1">
+      </div>
+    </div>
+  </div>
+
+  <!-- Generate Button -->
+  <button class="btn btn-primary btn-block" id="btn-generate" style="font-size:16px; padding:16px;">
+    Generate Brew Day Schedule →
+  </button>
+  <div style="height:40px"></div>
+</div>
+
+<!-- ===== ACTIVE BREW VIEW ===== -->
+<div id="view-active" class="container hidden">
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:8px;">
+    <div>
+      <h2 id="active-batch-name" style="font-size:18px; font-weight:700;">Brew Day</h2>
+      <div id="active-brew-date" style="font-size:13px; color:var(--text-secondary);"></div>
+    </div>
+    <div style="text-align:right;">
+      <div style="font-size:12px; color:var(--text-secondary);">Estimated Total</div>
+      <div id="active-total-time" style="font-size:16px; font-weight:700; font-family:var(--font-mono);"></div>
+    </div>
+  </div>
+
+  <div id="timeline-container" class="timeline"></div>
+
+  <div id="active-log-panel"></div>
+
+  <div style="margin-top:20px; display:flex; gap:10px; flex-wrap:wrap;">
+    <button class="btn btn-secondary" id="btn-edit-recipe">✏️ Edit Recipe</button>
+    <button class="btn btn-primary" id="btn-start-brew">▶ Start Brew Day</button>
+    <button class="btn btn-danger hidden" id="btn-end-brew">🏁 End Brew Day</button>
+  </div>
+  <div style="height:40px"></div>
+</div>
+
+<!-- ===== SUMMARY VIEW ===== -->
+<div id="view-summary" class="container hidden">
+  <h2 style="font-size:20px; margin-bottom:4px;" id="summary-title">Brew Day Summary</h2>
+  <div style="font-size:13px; color:var(--text-secondary); margin-bottom:16px;" id="summary-subtitle"></div>
+
+  <div class="kpi-grid" id="summary-kpis"></div>
+
+  <div class="card">
+    <h2>Phase Breakdown</h2>
+    <div style="overflow-x:auto;">
+      <table class="summary-table" id="summary-table">
+        <thead>
+          <tr>
+            <th>Step</th>
+            <th>Planned</th>
+            <th>Actual</th>
+            <th>Delta</th>
+          </tr>
+        </thead>
+        <tbody id="summary-table-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Notes</h2>
+    <div id="summary-notes" style="font-size:14px; white-space:pre-wrap;"></div>
+  </div>
+
+  <div class="card">
+    <h2>Reflections</h2>
+    <div class="form-row">
+      <div class="form-group">
+        <label for="went-well">What went well?</label>
+        <textarea id="went-well" rows="3" placeholder="What worked great this brew day..."></textarea>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label for="to-improve">What to improve?</label>
+        <textarea id="to-improve" rows="3" placeholder="What would you do differently..."></textarea>
+      </div>
+    </div>
+  </div>
+
+  <div class="export-row">
+    <button class="btn btn-primary" id="btn-export-json">📥 Export JSON</button>
+    <button class="btn btn-secondary" id="btn-export-md">📝 Export Markdown</button>
+    <button class="btn btn-secondary" id="btn-print">🖨️ Print Summary</button>
+    <button class="btn btn-secondary" id="btn-copy-md">📋 Copy to Clipboard</button>
+  </div>
+  <div style="height:40px"></div>
+</div>
+
+<!-- ===== SETTINGS DRAWER ===== -->
+<div id="settings-overlay"></div>
+<div id="settings-drawer">
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+    <h2 style="margin:0;">Settings</h2>
+    <button class="btn btn-icon" id="btn-close-settings" aria-label="Close settings">✕</button>
+  </div>
+
+  <div class="setting-row">
+    <div>
+      <div class="setting-label">Unit System</div>
+    </div>
+    <select id="setting-units" style="padding:6px; border-radius:4px; border:1px solid #ddd;">
+      <option value="imperial">Imperial (°F, gal)</option>
+      <option value="metric">Metric (°C, L)</option>
+    </select>
+  </div>
+  <div class="setting-row">
+    <div>
+      <div class="setting-label">Auto-Advance Timers</div>
+      <div class="setting-hint">Automatically start next step</div>
+    </div>
+    <div class="toggle" id="setting-autoadvance" role="switch" aria-checked="false" tabindex="0"></div>
+  </div>
+  <div class="setting-row">
+    <div>
+      <div class="setting-label">5-Min Warning</div>
+    </div>
+    <div class="toggle on" id="setting-warn5" role="switch" aria-checked="true" tabindex="0"></div>
+  </div>
+  <div class="setting-row">
+    <div>
+      <div class="setting-label">1-Min Warning</div>
+    </div>
+    <div class="toggle on" id="setting-warn1" role="switch" aria-checked="true" tabindex="0"></div>
+  </div>
+  <div class="setting-row">
+    <div>
+      <div class="setting-label">Alert Volume</div>
+    </div>
+    <input type="range" id="setting-volume" min="0" max="100" value="80">
+  </div>
+
+  <h3 style="margin-top:18px; margin-bottom:10px; font-size:14px; color:var(--text-secondary);">Default Durations (min)</h3>
+  <div class="setting-row">
+    <div class="setting-label">Heat Strike Water</div>
+    <input type="number" id="setting-heat-strike" value="20" min="1" max="60">
+  </div>
+  <div class="setting-row">
+    <div class="setting-label">Heat to Boil</div>
+    <input type="number" id="setting-heat-boil" value="15" min="1" max="60">
+  </div>
+  <div class="setting-row">
+    <div class="setting-label">Chill</div>
+    <input type="number" id="setting-chill-dur" value="20" min="1" max="60">
+  </div>
+  <div class="setting-row">
+    <div class="setting-label">Cleanup</div>
+    <input type="number" id="setting-cleanup-dur" value="30" min="1" max="120">
+  </div>
+
+  <h3 style="margin-top:18px; margin-bottom:10px; font-size:14px; color:var(--text-secondary);">Tolerances (green range)</h3>
+  <div class="setting-row">
+    <div class="setting-label">Temp ± (°F)</div>
+    <input type="number" id="setting-tol-temp" value="2" min="0.5" max="10" step="0.5">
+  </div>
+  <div class="setting-row">
+    <div class="setting-label">Gravity ± (SG)</div>
+    <input type="number" id="setting-tol-grav" value="0.002" min="0.001" max="0.020" step="0.001">
+  </div>
+  <div class="setting-row">
+    <div class="setting-label">Volume ± (gal)</div>
+    <input type="number" id="setting-tol-vol" value="0.25" min="0.1" max="2" step="0.05">
+  </div>
+  <div class="setting-row">
+    <div class="setting-label">pH ±</div>
+    <input type="number" id="setting-tol-ph" value="0.1" min="0.01" max="0.5" step="0.01">
+  </div>
+</div>
+
+<!-- ===== CONFIRM MODAL (reusable) ===== -->
+<div id="modal-confirm" class="modal-overlay hidden">
+  <div class="modal-box">
+    <h3 id="modal-title">Confirm</h3>
+    <p id="modal-message">Are you sure?</p>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" id="modal-cancel">Cancel</button>
+      <button class="btn btn-danger" id="modal-ok">Confirm</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============================================
+   APPLICATION JAVASCRIPT
+   ============================================ */
+
+// ---- AUDIO ENGINE ----
+const Audio = (() => {
+  let ctx = null;
+  let muted = false;
+  let volume = 0.8;
+
+  function getCtx() {
+    if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+    if (ctx.state === 'suspended') ctx.resume();
+    return ctx;
+  }
+
+  function playTone(freq, dur, type = 'sine') {
+    if (muted) return;
+    try {
+      const c = getCtx();
+      const osc = c.createOscillator();
+      const gain = c.createGain();
+      osc.type = type;
+      osc.frequency.value = freq;
+      gain.gain.value = volume * 0.5;
+      osc.connect(gain);
+      gain.connect(c.destination);
+      osc.start();
+      gain.gain.exponentialRampToValueAtTime(0.001, c.currentTime + dur);
+      osc.stop(c.currentTime + dur);
+    } catch (e) { /* audio not available */ }
+  }
+
+  async function alertStepComplete() {
+    for (let i = 0; i < 3; i++) {
+      playTone(880, 0.3);
+      await new Promise(r => setTimeout(r, 350));
+    }
+  }
+
+  async function alertHopAddition() {
+    playTone(660, 0.5);
+    playTone(880, 0.5);
+  }
+
+  function alertWarning(count = 1) {
+    for (let i = 0; i < count; i++) {
+      setTimeout(() => playTone(440, 0.2), i * 300);
+    }
+  }
+
+  return {
+    alertStepComplete,
+    alertHopAddition,
+    alertWarning,
+    playTone,
+    get muted() { return muted; },
+    set muted(v) { muted = v; },
+    get volume() { return volume; },
+    set volume(v) { volume = Math.max(0, Math.min(1, v)); },
+    initOnInteraction() { try { getCtx(); } catch(e) {} }
+  };
+})();
+
+
+// ---- APP STATE ----
+const state = {
+  mode: 'setup', // setup | active | summary
+  brewMethod: 'allgrain',
+  recipe: {},
+  schedule: [],
+  timers: {
+    activeStepIndex: -1,
+    isPaused: false,
+    isRunning: false,
+    stepStartedAt: null,   // Date.now() when current step started
+    pausedAt: null,        // Date.now() when paused
+    totalPausedMs: 0,      // accumulated pause time for current step
+    addedMs: 0,            // extra time added via +1/+5
+    firedAlerts: {},       // { stepId: { warn5: bool, warn1: bool, complete: bool } }
+    hopAlertsFired: {},    // { hopKey: bool }
+  },
+  actuals: {},  // keyed by step ID
+  settings: {
+    units: 'imperial',
+    autoAdvance: false,
+    warn5: true,
+    warn1: true,
+    volume: 0.8,
+    heatStrikeDur: 20,
+    heatBoilDur: 15,
+    chillDur: 20,
+    cleanupDur: 30,
+    tolTemp: 2,
+    tolGrav: 0.002,
+    tolVol: 0.25,
+    tolPH: 0.1,
+  },
+};
+
+// Helper: generate unique IDs
+let _idCounter = 0;
+function uid(prefix = 's') { return `${prefix}_${++_idCounter}`; }
+
+// Helper: format minutes to display string
+function fmtDuration(totalMin) {
+  const h = Math.floor(totalMin / 60);
+  const m = Math.round(totalMin % 60);
+  return h > 0 ? `${h}h ${m}m` : `${m}m`;
+}
+
+// Helper: format seconds to timer display
+function fmtTimer(totalSec) {
+  if (totalSec < 0) totalSec = 0;
+  const h = Math.floor(totalSec / 3600);
+  const m = Math.floor((totalSec % 3600) / 60);
+  const s = Math.floor(totalSec % 60);
+  const pad = n => String(n).padStart(2, '0');
+  return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
+}
+
+
+// ---- SCHEDULE ENGINE ----
+const ScheduleEngine = {
+  generate(recipe, settings) {
+    const steps = [];
+    const method = recipe.brewMethod;
+    const tempUnit = recipe.tempUnit;
+    const volUnit = recipe.volUnit;
+
+    // 1. Heat Strike Water (unless extract with no steep)
+    if (method !== 'extract') {
+      steps.push({
+        id: uid(),
+        name: 'Heat Strike Water',
+        phase: 'prep',
+        durationMin: settings.heatStrikeDur,
+        targetTemp: recipe.strikeTemp,
+        tempUnit,
+        description: `Heat ${recipe.strikeVol} ${volUnit} to ${recipe.strikeTemp}°${tempUnit}`,
+        track: 'main',
+        loggable: [
+          { key: 'strikeVol', label: 'Strike Water Vol', planned: recipe.strikeVol, unit: volUnit, type: 'volume' },
+          { key: 'strikeTemp', label: 'Strike Water Temp', planned: recipe.strikeTemp, unit: `°${tempUnit}`, type: 'temp' },
+        ],
+      });
+    }
+
+    // 2. Mash Steps
+    if (method !== 'extract') {
+      recipe.mashSteps.forEach((ms, i) => {
+        steps.push({
+          id: uid(),
+          name: `Mash: ${ms.name}`,
+          phase: 'mash',
+          durationMin: ms.duration,
+          targetTemp: ms.temp,
+          tempUnit,
+          description: `${ms.name} at ${ms.temp}°${tempUnit} for ${ms.duration} min`,
+          track: 'main',
+          loggable: [
+            { key: `mashTempStart_${i}`, label: 'Temp (start)', planned: ms.temp, unit: `°${tempUnit}`, type: 'temp' },
+            { key: `mashTempEnd_${i}`, label: 'Temp (end)', planned: ms.temp, unit: `°${tempUnit}`, type: 'temp' },
+            { key: `mashPH_${i}`, label: 'Mash pH', planned: recipe.targetMashPH, unit: 'pH', type: 'ph' },
+            { key: `mashNotes_${i}`, label: 'Notes', planned: null, unit: '', type: 'text' },
+          ],
+        });
+      });
+    }
+
+    // 3. Sparge
+    if (method !== 'extract' && method !== 'biab' && recipe.spargeMethod !== 'none') {
+      const spargeDur = recipe.spargeMethod === 'fly' ? 30 : 15;
+      steps.push({
+        id: uid(),
+        name: recipe.spargeMethod === 'fly' ? 'Fly Sparge' : 'Batch Sparge',
+        phase: 'sparge',
+        durationMin: spargeDur,
+        targetTemp: recipe.spargeTemp,
+        tempUnit,
+        description: `${recipe.spargeMethod === 'fly' ? 'Fly' : 'Batch'} sparge with ${recipe.spargeVol} ${volUnit} at ${recipe.spargeTemp}°${tempUnit}`,
+        track: 'main',
+        loggable: [
+          { key: 'spargePH', label: 'Sparge Runnings pH', planned: null, unit: 'pH', type: 'ph' },
+          { key: 'spargeNotes', label: 'Notes', planned: null, unit: '', type: 'text' },
+        ],
+      });
+    }
+
+    // 4. Pre-boil measurements
+    steps.push({
+      id: uid(),
+      name: 'Pre-Boil Check',
+      phase: 'prep',
+      durationMin: 2,
+      description: 'Measure pre-boil volume and gravity',
+      track: 'main',
+      loggable: [
+        { key: 'preBoilVol', label: 'Pre-Boil Vol', planned: null, unit: volUnit, type: 'volume' },
+        { key: 'preBoilGrav', label: 'Pre-Boil Gravity', planned: null, unit: 'SG', type: 'gravity' },
+        { key: 'preBoilPH', label: 'Pre-Boil pH', planned: null, unit: 'pH', type: 'ph' },
+      ],
+    });
+
+    // 5. Heat to Boil
+    steps.push({
+      id: uid(),
+      name: 'Heat to Boil',
+      phase: 'boil',
+      durationMin: settings.heatBoilDur,
+      description: `Bring wort to a rolling boil (~${settings.heatBoilDur} min)`,
+      track: 'main',
+      loggable: [],
+    });
+
+    // 6. Boil
+    const boilStep = {
+      id: uid(),
+      name: 'Boil',
+      phase: 'boil',
+      durationMin: recipe.boilDuration,
+      description: `${recipe.boilDuration}-minute boil`,
+      track: 'main',
+      hopAdditions: [],
+      otherAdditions: [],
+      loggable: [
+        { key: 'boilNotes', label: 'Boil Notes', planned: null, unit: '', type: 'text' },
+      ],
+    };
+
+    // Hop additions as sub-events
+    (recipe.hops || []).forEach((hop, i) => {
+      boilStep.hopAdditions.push({
+        key: `hop_${i}`,
+        name: hop.name || `Hop #${i + 1}`,
+        amount: hop.amount,
+        unit: hop.unit,
+        timeFromEnd: hop.time,
+        minuteIntoBoil: recipe.boilDuration - hop.time,
+        confirmed: false,
+      });
+    });
+
+    // Other additions
+    (recipe.otherAdditions || []).forEach((add, i) => {
+      boilStep.otherAdditions.push({
+        key: `other_${i}`,
+        name: add.name || `Addition #${i + 1}`,
+        amount: add.amount,
+        timeFromEnd: add.time,
+        minuteIntoBoil: recipe.boilDuration - add.time,
+      });
+    });
+
+    steps.push(boilStep);
+
+    // 7. Whirlpool / Hop Stand
+    if (recipe.whirlpool) {
+      steps.push({
+        id: uid(),
+        name: 'Whirlpool / Hop Stand',
+        phase: 'boil',
+        durationMin: recipe.whirlpoolDur,
+        targetTemp: recipe.whirlpoolTemp,
+        tempUnit,
+        description: `Hop stand at ${recipe.whirlpoolTemp}°${tempUnit} for ${recipe.whirlpoolDur} min`,
+        track: 'main',
+        loggable: [],
+      });
+    }
+
+    // 8. Chill
+    if (recipe.chillMethod !== 'nochill') {
+      steps.push({
+        id: uid(),
+        name: 'Chill',
+        phase: 'chill',
+        durationMin: settings.chillDur,
+        description: `Chill to ${recipe.pitchTemp}°${tempUnit} using ${recipe.chillMethod}`,
+        track: 'main',
+        loggable: [],
+      });
+    } else {
+      steps.push({
+        id: uid(),
+        name: 'Transfer to No-Chill Vessel',
+        phase: 'chill',
+        durationMin: 5,
+        description: 'Transfer hot wort to no-chill cube',
+        track: 'main',
+        loggable: [],
+      });
+    }
+
+    // 9. Transfer & Pitch
+    steps.push({
+      id: uid(),
+      name: 'Transfer & Pitch Yeast',
+      phase: 'pitch',
+      durationMin: 10,
+      description: `Pitch ${recipe.yeastStrain || 'yeast'} at ${recipe.pitchTemp}°${tempUnit}`,
+      track: 'main',
+      loggable: [
+        { key: 'og', label: 'Original Gravity', planned: recipe.targetOG, unit: 'SG', type: 'gravity' },
+        { key: 'pitchTemp', label: 'Pitch Temp', planned: recipe.pitchTemp, unit: `°${tempUnit}`, type: 'temp' },
+        { key: 'volIntoFermenter', label: 'Vol into Fermenter', planned: recipe.batchSize, unit: volUnit, type: 'volume' },
+        { key: 'postBoilNotes', label: 'Notes', planned: null, unit: '', type: 'text' },
+      ],
+    });
+
+    // 10. Cleanup
+    steps.push({
+      id: uid(),
+      name: 'Cleanup',
+      phase: 'cleanup',
+      durationMin: settings.cleanupDur,
+      description: 'Clean and sanitize all equipment',
+      track: 'main',
+      loggable: [],
+    });
+
+    // Compute offsets
+    let offset = 0;
+    steps.forEach(step => {
+      step.plannedStartMin = offset;
+      step.status = 'upcoming'; // upcoming | active | completed | skipped
+      step.actualStartTime = null;
+      step.actualEndTime = null;
+      step.actualDurationMin = null;
+      offset += step.durationMin;
+    });
+
+    return steps;
+  }
+};
+
+
+// ---- READING RECIPE FROM FORM ----
+function readRecipeFromForm() {
+  const mashSteps = [];
+  document.querySelectorAll('#mash-steps-list .repeatable-row').forEach(row => {
+    mashSteps.push({
+      name: row.querySelector('.mash-step-name').value || 'Mash Step',
+      temp: parseFloat(row.querySelector('.mash-step-temp').value) || 152,
+      duration: parseInt(row.querySelector('.mash-step-dur').value) || 60,
+    });
+  });
+
+  const hops = [];
+  document.querySelectorAll('#hop-additions-list .repeatable-row').forEach(row => {
+    hops.push({
+      name: row.querySelector('.hop-name').value,
+      amount: parseFloat(row.querySelector('.hop-amount').value) || 0,
+      unit: row.querySelector('.hop-unit').value,
+      time: parseInt(row.querySelector('.hop-time').value) || 0,
+    });
+  });
+
+  const otherAdditions = [];
+  document.querySelectorAll('#other-additions-list .repeatable-row').forEach(row => {
+    otherAdditions.push({
+      name: row.querySelector('.other-name').value,
+      amount: row.querySelector('.other-amount').value,
+      time: parseInt(row.querySelector('.other-time').value) || 0,
+    });
+  });
+
+  return {
+    batchName: document.getElementById('batch-name').value || `Untitled Brew — ${document.getElementById('brew-date').value}`,
+    brewDate: document.getElementById('brew-date').value,
+    batchSize: parseFloat(document.getElementById('batch-size').value) || 5,
+    volUnit: document.getElementById('batch-unit').value,
+    brewMethod: state.brewMethod,
+    strikeVol: parseFloat(document.getElementById('strike-vol').value) || 4,
+    strikeTemp: parseFloat(document.getElementById('strike-temp').value) || 164,
+    tempUnit: document.getElementById('temp-unit').value,
+    mashSteps,
+    targetMashPH: parseFloat(document.getElementById('target-mash-ph').value) || 5.35,
+    spargeMethod: document.getElementById('sparge-method').value,
+    spargeVol: parseFloat(document.getElementById('sparge-vol').value) || 4,
+    spargeTemp: parseFloat(document.getElementById('sparge-temp').value) || 170,
+    boilDuration: parseInt(document.getElementById('boil-duration').value) || 60,
+    hops,
+    otherAdditions,
+    whirlpool: document.getElementById('toggle-whirlpool').classList.contains('on'),
+    whirlpoolDur: parseInt(document.getElementById('whirlpool-dur').value) || 20,
+    whirlpoolTemp: parseFloat(document.getElementById('whirlpool-temp').value) || 180,
+    targetOG: parseFloat(document.getElementById('target-og').value) || 1.050,
+    chillMethod: document.getElementById('chill-method').value,
+    pitchTemp: parseFloat(document.getElementById('pitch-temp').value) || 66,
+    yeastStrain: document.getElementById('yeast-strain').value,
+    fermTemp: parseFloat(document.getElementById('ferm-temp').value) || 66,
+  };
+}
+
+
+// ---- TIMELINE RENDERER ----
+const TimelineRenderer = {
+  render(steps, container) {
+    container.innerHTML = '';
+    steps.forEach((step, idx) => {
+      const el = document.createElement('div');
+      el.className = `timeline-step ${step.status}`;
+      el.dataset.phase = step.phase;
+      el.dataset.index = idx;
+
+      let detailsHTML = '';
+      if (step.description) {
+        detailsHTML += `<div class="step-details">${step.description}`;
+        // Hop additions inside boil step
+        if (step.hopAdditions && step.hopAdditions.length > 0) {
+          detailsHTML += '<div class="step-subitems">';
+          // Sort by minuteIntoBoil
+          const sorted = [...step.hopAdditions].sort((a, b) => a.minuteIntoBoil - b.minuteIntoBoil);
+          sorted.forEach(hop => {
+            const checkmark = hop.confirmed ? '✅' : '⬜';
+            detailsHTML += `<div class="step-subitem">
+              <span class="sub-time">@${hop.timeFromEnd}min</span>
+              <span>${checkmark} ${hop.name} — ${hop.amount} ${hop.unit}</span>
+            </div>`;
+          });
+          detailsHTML += '</div>';
+        }
+        if (step.otherAdditions && step.otherAdditions.length > 0) {
+          detailsHTML += '<div class="step-subitems">';
+          step.otherAdditions.forEach(add => {
+            detailsHTML += `<div class="step-subitem">
+              <span class="sub-time">@${add.timeFromEnd}min</span>
+              <span>${add.name}${add.amount ? ' — ' + add.amount : ''}</span>
+            </div>`;
+          });
+          detailsHTML += '</div>';
+        }
+        detailsHTML += '</div>';
+      }
+
+      // Show actuals summary for completed steps
+      let actualsHTML = '';
+      if (step.status === 'completed' && step.loggable) {
+        const logged = state.actuals[step.id] || {};
+        const items = step.loggable.filter(l => l.type !== 'text' && logged[l.key] != null && logged[l.key] !== '');
+        if (items.length > 0) {
+          actualsHTML = '<div class="step-meta" style="margin-top:6px; font-size:12px;">';
+          items.forEach(l => {
+            const val = logged[l.key];
+            const delta = l.planned != null ? getDeltaInfo(val, l.planned, l.type) : null;
+            actualsHTML += `<span>${l.label}: <strong>${val}</strong>${l.unit ? ' ' + l.unit : ''}`;
+            if (delta) actualsHTML += ` <span class="log-delta ${delta.cls}" style="font-size:11px">(${delta.text})</span>`;
+            actualsHTML += '</span> ';
+          });
+          actualsHTML += '</div>';
+        }
+      }
+
+      el.innerHTML = `
+        <div class="step-dot"></div>
+        <div class="step-header">
+          <div>
+            <div class="step-name">${step.name}</div>
+            <div class="step-meta">
+              <span>${step.targetTemp ? step.targetTemp + '°' + (step.tempUnit || '') : ''}</span>
+              ${step.status === 'completed' && step.actualDurationMin != null ? '<span>✓ ' + fmtDuration(step.actualDurationMin) + '</span>' : ''}
+            </div>
+            ${actualsHTML}
+          </div>
+          <div class="step-duration">${fmtDuration(step.durationMin)}</div>
+        </div>
+        ${step.status === 'active' || step.status === 'completed' ? detailsHTML : ''}
+      `;
+
+      el.addEventListener('click', () => {
+        // Toggle details expansion
+        const existing = el.querySelector('.step-details');
+        if (!existing && step.description) {
+          const d = document.createElement('div');
+          d.innerHTML = detailsHTML;
+          el.appendChild(d.firstElementChild);
+        } else if (existing && step.status !== 'active') {
+          existing.remove();
+        }
+        // Show logging panel for this step
+        if (step.loggable && step.loggable.length > 0 && (step.status === 'active' || step.status === 'completed')) {
+          LoggingPanel.render(step);
+        }
+      });
+
+      container.appendChild(el);
+    });
+  },
+
+  updateStep(idx) {
+    const step = state.schedule[idx];
+    const container = document.getElementById('timeline-container');
+    // Re-render whole timeline (simple approach — fine for <20 steps)
+    this.render(state.schedule, container);
+    // Scroll active step into view
+    const activeEl = container.querySelector('.timeline-step.active');
+    if (activeEl) {
+      activeEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }
+};
+
+
+// ---- LOGGING PANEL ----
+const LoggingPanel = {
+  render(step) {
+    const panel = document.getElementById('active-log-panel');
+    if (!step.loggable || step.loggable.length === 0) {
+      panel.innerHTML = '';
+      return;
+    }
+
+    if (!state.actuals[step.id]) state.actuals[step.id] = {};
+    const logged = state.actuals[step.id];
+
+    let html = `<div class="log-panel"><h3>📝 Log: ${step.name}</h3>`;
+
+    step.loggable.forEach(field => {
+      const val = logged[field.key] ?? '';
+      if (field.type === 'text') {
+        html += `<div class="log-row">
+          <div class="log-label">${field.label}</div>
+          <textarea data-step-id="${step.id}" data-key="${field.key}" placeholder="Notes...">${val}</textarea>
+        </div>`;
+      } else {
+        const planned = field.planned != null ? field.planned : '—';
+        const delta = (val !== '' && field.planned != null) ? getDeltaInfo(parseFloat(val), field.planned, field.type) : null;
+        // Quick chips
+        let chipsHTML = '';
+        if (field.planned != null && field.type !== 'number') {
+          const offsets = field.type === 'gravity' ? [-0.005, -0.002, 0, 0.002, 0.005]
+            : field.type === 'temp' ? [-3, -1, 0, 1, 3]
+            : [-0.5, 0, 0.5];
+          chipsHTML = '<div class="quick-chips">';
+          offsets.forEach(o => {
+            const chipVal = field.type === 'gravity'
+              ? (field.planned + o).toFixed(3)
+              : field.type === 'temp'
+              ? Math.round(field.planned + o)
+              : (field.planned + o).toFixed(2);
+            chipsHTML += `<button class="quick-chip" data-value="${chipVal}" data-step-id="${step.id}" data-key="${field.key}">${chipVal}</button>`;
+          });
+          chipsHTML += '</div>';
+        }
+
+        html += `<div class="log-row">
+          <div class="log-label">${field.label}</div>
+          <div class="log-planned">${planned} ${field.unit}</div>
+          <input type="number" inputmode="decimal" value="${val}" data-step-id="${step.id}" data-key="${field.key}" data-type="${field.type}" placeholder="Actual" step="any">
+          <div class="log-delta ${delta ? delta.cls : ''}">${delta ? delta.text : ''}</div>
+        </div>
+        ${chipsHTML ? '<div class="log-row" style="border:none;padding-top:0;">' + chipsHTML + '</div>' : ''}`;
+      }
+    });
+
+    html += '</div>';
+    panel.innerHTML = html;
+
+    // Wire up input events
+    panel.querySelectorAll('input, textarea').forEach(inp => {
+      inp.addEventListener('input', e => {
+        const sid = e.target.dataset.stepId;
+        const key = e.target.dataset.key;
+        if (!state.actuals[sid]) state.actuals[sid] = {};
+        state.actuals[sid][key] = e.target.value;
+        // Update delta display
+        if (e.target.dataset.type && e.target.dataset.type !== 'text') {
+          const field = state.schedule.find(s => s.id === sid)?.loggable?.find(l => l.key === key);
+          if (field && field.planned != null && e.target.value !== '') {
+            const delta = getDeltaInfo(parseFloat(e.target.value), field.planned, field.type);
+            const deltaEl = e.target.closest('.log-row').querySelector('.log-delta');
+            if (deltaEl) {
+              deltaEl.textContent = delta.text;
+              deltaEl.className = `log-delta ${delta.cls}`;
+            }
+          }
+        }
+      });
+    });
+
+    // Quick chips
+    panel.querySelectorAll('.quick-chip').forEach(chip => {
+      chip.addEventListener('click', e => {
+        const val = e.target.dataset.value;
+        const sid = e.target.dataset.stepId;
+        const key = e.target.dataset.key;
+        if (!state.actuals[sid]) state.actuals[sid] = {};
+        state.actuals[sid][key] = val;
+        // Update the input
+        const input = panel.querySelector(`input[data-step-id="${sid}"][data-key="${key}"]`);
+        if (input) {
+          input.value = val;
+          input.dispatchEvent(new Event('input'));
+        }
+      });
+    });
+  }
+};
+
+function getDeltaInfo(actual, planned, type) {
+  const diff = actual - planned;
+  const absDiff = Math.abs(diff);
+  const sign = diff >= 0 ? '+' : '';
+  let text, cls;
+
+  const tol = state.settings;
+  if (type === 'ph') {
+    text = `${sign}${diff.toFixed(2)}`;
+    const phTol = tol.tolPH || 0.1;
+    cls = absDiff <= phTol ? 'ok' : absDiff <= phTol * 2.5 ? 'warn' : 'bad';
+  } else if (type === 'temp') {
+    text = `${sign}${diff.toFixed(1)}°`;
+    cls = absDiff <= tol.tolTemp ? 'ok' : absDiff <= tol.tolTemp * 2.5 ? 'warn' : 'bad';
+  } else if (type === 'gravity') {
+    text = `${sign}${diff.toFixed(3)}`;
+    cls = absDiff <= tol.tolGrav ? 'ok' : absDiff <= tol.tolGrav * 2.5 ? 'warn' : 'bad';
+  } else if (type === 'volume') {
+    text = `${sign}${diff.toFixed(2)}`;
+    cls = absDiff <= tol.tolVol ? 'ok' : absDiff <= tol.tolVol * 2 ? 'warn' : 'bad';
+  } else {
+    text = `${sign}${diff.toFixed(1)}`;
+    cls = 'ok';
+  }
+  return { text, cls };
+}
+
+
+// ---- TIMER MANAGER ----
+const TimerManager = {
+  _rafId: null,
+  _lastVisibilityCorrection: 0,
+
+  start() {
+    state.timers.isRunning = true;
+    if (state.timers.activeStepIndex < 0) {
+      this.activateStep(0);
+    }
+    document.getElementById('btn-start-brew').classList.add('hidden');
+    document.getElementById('btn-end-brew').classList.remove('hidden');
+    this._tick();
+  },
+
+  activateStep(idx) {
+    if (idx >= state.schedule.length) {
+      this.endBrewDay();
+      return;
+    }
+    const step = state.schedule[idx];
+    step.status = 'active';
+    step.actualStartTime = Date.now();
+    state.timers.activeStepIndex = idx;
+    state.timers.stepStartedAt = Date.now();
+    state.timers.totalPausedMs = 0;
+    state.timers.addedMs = 0;
+    state.timers.isPaused = false;
+    if (!state.timers.firedAlerts[step.id]) state.timers.firedAlerts[step.id] = {};
+
+    // Update timer bar
+    document.getElementById('timer-step-label').textContent = step.name;
+    document.getElementById('timer-bar').classList.remove('hidden');
+    document.getElementById('paused-badge').classList.add('hidden');
+    document.getElementById('timer-bar').classList.remove('paused');
+
+    // Next step preview
+    const next = state.schedule[idx + 1];
+    document.getElementById('timer-next-label').textContent = next ? `Up next: ${next.name} (${fmtDuration(next.durationMin)})` : 'Last step!';
+
+    // Show logging panel for active step
+    if (step.loggable && step.loggable.length > 0) {
+      LoggingPanel.render(step);
+    } else {
+      document.getElementById('active-log-panel').innerHTML = '';
+    }
+
+    TimelineRenderer.updateStep(idx);
+  },
+
+  completeStep(idx) {
+    const step = state.schedule[idx];
+    step.status = 'completed';
+    step.actualEndTime = Date.now();
+    const elapsedMs = step.actualEndTime - step.actualStartTime - state.timers.totalPausedMs;
+    step.actualDurationMin = elapsedMs / 60000;
+
+    Audio.alertStepComplete();
+
+    // Auto-advance or wait
+    if (state.settings.autoAdvance) {
+      this.activateStep(idx + 1);
+    } else {
+      state.timers.activeStepIndex = -1;
+      // Show "start next step" prompt
+      const nextIdx = idx + 1;
+      if (nextIdx < state.schedule.length) {
+        document.getElementById('timer-step-label').textContent = `✓ ${step.name} done!`;
+        document.getElementById('timer-countdown').textContent = 'TAP NEXT';
+        document.getElementById('timer-countdown').className = 'timer-display green';
+        document.getElementById('timer-next-label').textContent = `Ready: ${state.schedule[nextIdx].name}`;
+
+        // Replace skip button behavior temporarily to advance
+        document.getElementById('btn-timer-skip').onclick = () => {
+          document.getElementById('btn-timer-skip').onclick = () => this.confirmSkip();
+          this.activateStep(nextIdx);
+        };
+      } else {
+        this.endBrewDay();
+      }
+      TimelineRenderer.updateStep(idx);
+    }
+  },
+
+  skipStep() {
+    const idx = state.timers.activeStepIndex;
+    if (idx < 0) return;
+    const step = state.schedule[idx];
+    step.status = 'skipped';
+    step.actualEndTime = Date.now();
+    const elapsedMs = step.actualEndTime - (step.actualStartTime || Date.now()) - state.timers.totalPausedMs;
+    step.actualDurationMin = elapsedMs / 60000;
+    this.activateStep(idx + 1);
+  },
+
+  confirmSkip() {
+    showModal('Skip Step?', 'Skip the current step and move to the next one?', () => {
+      this.skipStep();
+    });
+  },
+
+  goBack() {
+    const currentIdx = state.timers.activeStepIndex;
+    // Find the most recent completed or skipped step before current
+    let targetIdx = -1;
+    const searchFrom = currentIdx >= 0 ? currentIdx - 1 : state.schedule.length - 1;
+    for (let i = searchFrom; i >= 0; i--) {
+      if (state.schedule[i].status === 'completed' || state.schedule[i].status === 'skipped') {
+        targetIdx = i;
+        break;
+      }
+    }
+    if (targetIdx < 0) return;
+
+    // If there's a currently active step, mark it as upcoming (reset it)
+    if (currentIdx >= 0 && state.schedule[currentIdx].status === 'active') {
+      state.schedule[currentIdx].status = 'upcoming';
+      state.schedule[currentIdx].actualStartTime = null;
+      state.schedule[currentIdx].actualEndTime = null;
+      state.schedule[currentIdx].actualDurationMin = null;
+    }
+
+    // Reset the target step back to active
+    const step = state.schedule[targetIdx];
+    step.status = 'upcoming'; // will be set to active by activateStep
+    step.actualStartTime = null;
+    step.actualEndTime = null;
+    step.actualDurationMin = null;
+    // Keep any logged actuals — the brewer may want them
+
+    this.activateStep(targetIdx);
+  },
+
+  confirmGoBack() {
+    const currentIdx = state.timers.activeStepIndex;
+    let hasPrev = false;
+    const searchFrom = currentIdx >= 0 ? currentIdx - 1 : state.schedule.length - 1;
+    for (let i = searchFrom; i >= 0; i--) {
+      if (state.schedule[i].status === 'completed' || state.schedule[i].status === 'skipped') {
+        hasPrev = true;
+        break;
+      }
+    }
+    if (!hasPrev) return;
+    showModal('Go Back?', 'Return to the previous step? Its timer will restart, but any logged measurements will be kept.', () => {
+      this.goBack();
+    });
+  },
+
+  pause() {
+    if (!state.timers.isRunning) return;
+    if (state.timers.isPaused) {
+      // Resume
+      const pausedMs = Date.now() - state.timers.pausedAt;
+      state.timers.totalPausedMs += pausedMs;
+      state.timers.isPaused = false;
+      state.timers.pausedAt = null;
+      document.getElementById('btn-timer-pause').textContent = '⏸︎';
+      document.getElementById('paused-badge').classList.add('hidden');
+      document.getElementById('timer-bar').classList.remove('paused');
+    } else {
+      // Pause
+      state.timers.isPaused = true;
+      state.timers.pausedAt = Date.now();
+      document.getElementById('btn-timer-pause').textContent = '▶';
+      document.getElementById('paused-badge').classList.remove('hidden');
+      document.getElementById('timer-bar').classList.add('paused');
+    }
+  },
+
+  addTime(ms) {
+    state.timers.addedMs += ms;
+  },
+
+  _tick() {
+    if (!state.timers.isRunning) return;
+    this._rafId = requestAnimationFrame(() => this._tick());
+
+    const idx = state.timers.activeStepIndex;
+    if (idx < 0) return;
+    if (state.timers.isPaused) return;
+
+    const step = state.schedule[idx];
+    const now = Date.now();
+    const elapsedMs = now - state.timers.stepStartedAt - state.timers.totalPausedMs;
+    const totalMs = (step.durationMin * 60000) + state.timers.addedMs;
+    const remainingMs = totalMs - elapsedMs;
+    const remainingSec = Math.ceil(remainingMs / 1000);
+    const totalSec = Math.ceil(totalMs / 1000);
+
+    // Update display
+    const display = document.getElementById('timer-countdown');
+    display.textContent = fmtTimer(Math.max(0, remainingSec));
+
+    // Color transitions
+    const pct = remainingSec / totalSec;
+    display.className = 'timer-display ' + (
+      remainingSec <= 0 ? 'flash' :
+      remainingSec <= 120 ? 'red' :
+      pct <= 0.25 ? 'yellow' : 'green'
+    );
+
+    // Alerts
+    const alerts = state.timers.firedAlerts[step.id];
+    if (state.settings.warn5 && remainingSec <= 300 && remainingSec > 295 && !alerts.warn5) {
+      alerts.warn5 = true;
+      Audio.alertWarning(1);
+    }
+    if (state.settings.warn1 && remainingSec <= 60 && remainingSec > 55 && !alerts.warn1) {
+      alerts.warn1 = true;
+      Audio.alertWarning(2);
+    }
+
+    // Hop addition alerts during boil
+    if (step.hopAdditions) {
+      const elapsedMin = elapsedMs / 60000;
+      step.hopAdditions.forEach(hop => {
+        const hopKey = hop.key;
+        if (!state.timers.hopAlertsFired[hopKey]) {
+          // 30-second pre-alert
+          const preAlertMin = hop.minuteIntoBoil - 0.5;
+          if (elapsedMin >= preAlertMin && elapsedMin < hop.minuteIntoBoil) {
+            state.timers.hopAlertsFired[hopKey + '_pre'] = true;
+            if (!state.timers.hopAlertsFired[hopKey + '_pre_done']) {
+              state.timers.hopAlertsFired[hopKey + '_pre_done'] = true;
+              Audio.alertWarning(1);
+            }
+          }
+          // Main alert
+          if (elapsedMin >= hop.minuteIntoBoil) {
+            state.timers.hopAlertsFired[hopKey] = true;
+            Audio.alertHopAddition();
+          }
+        }
+      });
+    }
+
+    // Step complete
+    if (remainingSec <= 0 && !alerts.complete) {
+      alerts.complete = true;
+      this.completeStep(idx);
+    }
+  },
+
+  endBrewDay() {
+    state.timers.isRunning = false;
+    if (this._rafId) cancelAnimationFrame(this._rafId);
+    state.mode = 'summary';
+    showView('summary');
+    SummaryRenderer.render();
+  },
+
+  // Visibility change correction
+  onVisibilityChange() {
+    if (document.hidden) return;
+    // Timers correct automatically because we use Date.now() - not an increment
+    // But we should re-render the timer display immediately
+  }
+};
+
+// Visibility change handler
+document.addEventListener('visibilitychange', () => TimerManager.onVisibilityChange());
+
+
+// ---- SUMMARY RENDERER ----
+const SummaryRenderer = {
+  render() {
+    const recipe = state.recipe;
+    const schedule = state.schedule;
+
+    document.getElementById('summary-title').textContent = recipe.batchName || 'Brew Day Summary';
+    document.getElementById('summary-subtitle').textContent = recipe.brewDate;
+
+    // KPIs
+    const logged = {};
+    Object.keys(state.actuals).forEach(sid => {
+      Object.assign(logged, state.actuals[sid]);
+    });
+
+    const plannedTotalMin = schedule.reduce((sum, s) => sum + s.durationMin, 0);
+    const actualTotalMin = schedule
+      .filter(s => s.actualDurationMin != null)
+      .reduce((sum, s) => sum + s.actualDurationMin, 0);
+
+    const ogPlanned = recipe.targetOG;
+    const ogActual = logged.og ? parseFloat(logged.og) : null;
+
+    const confirmedHops = schedule
+      .flatMap(s => s.hopAdditions || [])
+      .filter(h => state.timers.hopAlertsFired[h.key]);
+    const totalHops = schedule.flatMap(s => s.hopAdditions || []).length;
+
+    let kpisHTML = '';
+
+    // OG
+    kpisHTML += `<div class="kpi-card">
+      <div class="kpi-label">Original Gravity</div>
+      <div class="kpi-value">${ogActual ? ogActual.toFixed(3) : '—'}</div>
+      <div class="kpi-sub ${ogActual ? getDeltaInfo(ogActual, ogPlanned, 'gravity').cls : ''}">${ogActual ? 'Target: ' + ogPlanned.toFixed(3) + ' (' + getDeltaInfo(ogActual, ogPlanned, 'gravity').text + ')' : 'Not logged'}</div>
+    </div>`;
+
+    // Total time
+    kpisHTML += `<div class="kpi-card">
+      <div class="kpi-label">Total Time</div>
+      <div class="kpi-value">${fmtDuration(actualTotalMin || plannedTotalMin)}</div>
+      <div class="kpi-sub">Planned: ${fmtDuration(plannedTotalMin)}</div>
+    </div>`;
+
+    // Hop additions
+    kpisHTML += `<div class="kpi-card">
+      <div class="kpi-label">Hop Additions</div>
+      <div class="kpi-value">${confirmedHops.length}/${totalHops}</div>
+      <div class="kpi-sub ${confirmedHops.length === totalHops ? 'ok' : 'warn'}">confirmed on time</div>
+    </div>`;
+
+    // Steps completed
+    const completed = schedule.filter(s => s.status === 'completed').length;
+    const skipped = schedule.filter(s => s.status === 'skipped').length;
+    kpisHTML += `<div class="kpi-card">
+      <div class="kpi-label">Steps</div>
+      <div class="kpi-value">${completed}/${schedule.length}</div>
+      <div class="kpi-sub ${skipped > 0 ? 'warn' : 'ok'}">${skipped > 0 ? skipped + ' skipped' : 'all completed'}</div>
+    </div>`;
+
+    document.getElementById('summary-kpis').innerHTML = kpisHTML;
+
+    // Phase breakdown table
+    let tbodyHTML = '';
+    schedule.forEach(step => {
+      const planned = fmtDuration(step.durationMin);
+      const actual = step.actualDurationMin != null ? fmtDuration(step.actualDurationMin) : '—';
+      const diffMin = step.actualDurationMin != null ? step.actualDurationMin - step.durationMin : null;
+      const delta = diffMin != null ? (diffMin >= 0 ? '+' : '') + diffMin.toFixed(1) + 'm' : '';
+      const cls = diffMin != null ? (Math.abs(diffMin) <= 2 ? 'ok' : Math.abs(diffMin) <= 5 ? 'warn' : 'bad') : '';
+      const status = step.status === 'skipped' ? ' (skipped)' : '';
+      tbodyHTML += `<tr>
+        <td><strong>${step.name}</strong>${status}</td>
+        <td class="mono">${planned}</td>
+        <td class="mono">${actual}</td>
+        <td class="mono log-delta ${cls}">${delta}</td>
+      </tr>`;
+    });
+    document.getElementById('summary-table-body').innerHTML = tbodyHTML;
+
+    // Notes compilation
+    let allNotes = '';
+    schedule.forEach(step => {
+      const a = state.actuals[step.id];
+      if (!a) return;
+      Object.keys(a).forEach(k => {
+        if (k.includes('Notes') && a[k]) {
+          allNotes += `**${step.name}**: ${a[k]}\n`;
+        }
+      });
+    });
+    document.getElementById('summary-notes').textContent = allNotes || 'No notes recorded.';
+  }
+};
+
+
+// ---- EXPORT FUNCTIONS ----
+function exportJSON() {
+  const data = {
+    version: '1.0',
+    batchName: state.recipe.batchName,
+    brewDate: state.recipe.brewDate,
+    brewMethod: state.recipe.brewMethod,
+    targetBatchSize: { value: state.recipe.batchSize, unit: state.recipe.volUnit },
+    recipe: state.recipe,
+    timeline: state.schedule.map(s => ({
+      stepId: s.id,
+      name: s.name,
+      phase: s.phase,
+      plannedDurationMin: s.durationMin,
+      actualDurationMin: s.actualDurationMin,
+      status: s.status,
+    })),
+    actuals: state.actuals,
+    summary: {
+      wentWell: document.getElementById('went-well').value,
+      toImprove: document.getElementById('to-improve').value,
+    },
+  };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  downloadBlob(blob, `${slugify(state.recipe.batchName)}-${state.recipe.brewDate}.json`);
+}
+
+function exportMarkdown() {
+  let md = `# Brew Day Log: ${state.recipe.batchName}\n\n`;
+  md += `**Date:** ${state.recipe.brewDate}\n`;
+  md += `**Method:** ${state.recipe.brewMethod}\n`;
+  md += `**Target Batch Size:** ${state.recipe.batchSize} ${state.recipe.volUnit}\n`;
+  md += `**Target OG:** ${state.recipe.targetOG}\n\n`;
+
+  md += `## Schedule\n\n`;
+  md += `| Step | Planned | Actual | Status |\n|------|---------|--------|--------|\n`;
+  state.schedule.forEach(s => {
+    const actual = s.actualDurationMin != null ? fmtDuration(s.actualDurationMin) : '—';
+    md += `| ${s.name} | ${fmtDuration(s.durationMin)} | ${actual} | ${s.status} |\n`;
+  });
+
+  md += `\n## Measurements\n\n`;
+  state.schedule.forEach(step => {
+    const a = state.actuals[step.id];
+    if (!a || !step.loggable) return;
+    const entries = step.loggable.filter(l => a[l.key] != null && a[l.key] !== '');
+    if (entries.length > 0) {
+      md += `### ${step.name}\n`;
+      entries.forEach(l => {
+        const val = a[l.key];
+        md += `- **${l.label}:** ${val} ${l.unit || ''}`;
+        if (l.planned != null) md += ` (planned: ${l.planned})`;
+        md += `\n`;
+      });
+      md += `\n`;
+    }
+  });
+
+  const wentWell = document.getElementById('went-well').value;
+  const toImprove = document.getElementById('to-improve').value;
+  if (wentWell || toImprove) {
+    md += `## Reflections\n\n`;
+    if (wentWell) md += `**What went well:** ${wentWell}\n\n`;
+    if (toImprove) md += `**What to improve:** ${toImprove}\n\n`;
+  }
+
+  const blob = new Blob([md], { type: 'text/markdown' });
+  downloadBlob(blob, `${slugify(state.recipe.batchName)}-${state.recipe.brewDate}.md`);
+}
+
+function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+function slugify(s) {
+  return (s || 'brew').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+}
+
+
+// ---- MODAL ----
+function showModal(title, message, onConfirm) {
+  document.getElementById('modal-title').textContent = title;
+  document.getElementById('modal-message').textContent = message;
+  document.getElementById('modal-confirm').classList.remove('hidden');
+  document.getElementById('modal-ok').onclick = () => {
+    document.getElementById('modal-confirm').classList.add('hidden');
+    onConfirm();
+  };
+  document.getElementById('modal-cancel').onclick = () => {
+    document.getElementById('modal-confirm').classList.add('hidden');
+  };
+}
+
+
+// ---- VIEW MANAGEMENT ----
+function showView(view) {
+  document.getElementById('view-setup').classList.toggle('hidden', view !== 'setup');
+  document.getElementById('view-active').classList.toggle('hidden', view !== 'active');
+  document.getElementById('view-summary').classList.toggle('hidden', view !== 'summary');
+  document.getElementById('timer-bar').classList.toggle('hidden', view !== 'active' || !state.timers.isRunning);
+  state.mode = view;
+}
+
+
+// ---- SETUP: DYNAMIC FORM BEHAVIORS ----
+function initSetup() {
+  // Set default date
+  document.getElementById('brew-date').value = new Date().toISOString().split('T')[0];
+
+  // Preset chips
+  document.querySelectorAll('.preset-chip').forEach(chip => {
+    chip.addEventListener('click', () => {
+      document.querySelectorAll('.preset-chip').forEach(c => c.classList.remove('active'));
+      chip.classList.add('active');
+      state.brewMethod = chip.dataset.preset;
+      applyPreset(chip.dataset.preset);
+    });
+  });
+
+  // Sparge method toggle
+  document.getElementById('sparge-method').addEventListener('change', e => {
+    const hidden = e.target.value === 'none';
+    document.getElementById('sparge-vol-group').classList.toggle('hidden', hidden);
+    document.getElementById('sparge-temp-group').classList.toggle('hidden', hidden);
+  });
+
+  // Whirlpool toggle
+  document.getElementById('toggle-whirlpool').addEventListener('click', function() {
+    this.classList.toggle('on');
+    const on = this.classList.contains('on');
+    this.setAttribute('aria-checked', on);
+    document.getElementById('whirlpool-label').textContent = on ? 'On' : 'Off';
+    document.getElementById('whirlpool-dur-group').classList.toggle('hidden', !on);
+    document.getElementById('whirlpool-temp-group').classList.toggle('hidden', !on);
+  });
+
+  // Add mash step
+  document.getElementById('btn-add-mash-step').addEventListener('click', () => {
+    addRepeatableRow('mash-steps-list', 'mash');
+  });
+
+  // Add hop
+  document.getElementById('btn-add-hop').addEventListener('click', () => {
+    addRepeatableRow('hop-additions-list', 'hop');
+  });
+
+  // Add other addition
+  document.getElementById('btn-add-other').addEventListener('click', () => {
+    addRepeatableRow('other-additions-list', 'other');
+  });
+
+  // Remove buttons (delegated)
+  document.addEventListener('click', e => {
+    if (e.target.classList.contains('btn-remove')) {
+      const row = e.target.closest('.repeatable-row');
+      if (row && row.parentElement.children.length > 1) {
+        row.remove();
+      } else if (row) {
+        // Last row — just clear it
+        row.querySelectorAll('input').forEach(inp => {
+          if (inp.type === 'text') inp.value = '';
+        });
+      }
+    }
+  });
+
+  // Generate schedule
+  document.getElementById('btn-generate').addEventListener('click', () => {
+    Audio.initOnInteraction();
+    const recipe = readRecipeFromForm();
+    state.recipe = recipe;
+    state.schedule = ScheduleEngine.generate(recipe, state.settings);
+    state.actuals = {};
+    state.timers = {
+      activeStepIndex: -1,
+      isPaused: false,
+      isRunning: false,
+      stepStartedAt: null,
+      pausedAt: null,
+      totalPausedMs: 0,
+      addedMs: 0,
+      firedAlerts: {},
+      hopAlertsFired: {},
+    };
+
+    // Show active view
+    document.getElementById('active-batch-name').textContent = recipe.batchName;
+    document.getElementById('active-brew-date').textContent = recipe.brewDate;
+    const totalMin = state.schedule.reduce((sum, s) => sum + s.durationMin, 0);
+    document.getElementById('active-total-time').textContent = fmtDuration(totalMin);
+    TimelineRenderer.render(state.schedule, document.getElementById('timeline-container'));
+    showView('active');
+  });
+
+  // Start brew
+  document.getElementById('btn-start-brew').addEventListener('click', () => {
+    Audio.initOnInteraction();
+    TimerManager.start();
+  });
+
+  // End brew
+  document.getElementById('btn-end-brew').addEventListener('click', () => {
+    showModal('End Brew Day?', 'End the brew day and view your summary? Any running timers will stop.', () => {
+      // Mark remaining steps
+      state.schedule.forEach(s => {
+        if (s.status === 'upcoming') s.status = 'skipped';
+        if (s.status === 'active') {
+          s.status = 'completed';
+          s.actualEndTime = Date.now();
+          s.actualDurationMin = s.actualStartTime ? (Date.now() - s.actualStartTime - state.timers.totalPausedMs) / 60000 : s.durationMin;
+        }
+      });
+      TimerManager.endBrewDay();
+    });
+  });
+
+  // Edit recipe
+  document.getElementById('btn-edit-recipe').addEventListener('click', () => {
+    if (state.timers.isRunning) {
+      showModal('Edit Recipe?', 'Editing the recipe will stop the current brew session. Continue?', () => {
+        state.timers.isRunning = false;
+        showView('setup');
+      });
+    } else {
+      showView('setup');
+    }
+  });
+
+  // Timer controls
+  document.getElementById('btn-timer-back').addEventListener('click', () => TimerManager.confirmGoBack());
+  document.getElementById('btn-timer-pause').addEventListener('click', () => TimerManager.pause());
+  document.getElementById('btn-timer-skip').addEventListener('click', () => TimerManager.confirmSkip());
+  document.getElementById('btn-timer-add1').addEventListener('click', () => TimerManager.addTime(60000));
+  document.getElementById('btn-timer-add5').addEventListener('click', () => TimerManager.addTime(300000));
+
+  // Mute
+  document.getElementById('btn-mute').addEventListener('click', function() {
+    Audio.muted = !Audio.muted;
+    this.textContent = Audio.muted ? '🔇' : '🔊';
+  });
+
+  // Settings
+  document.getElementById('btn-settings').addEventListener('click', () => {
+    document.getElementById('settings-drawer').classList.add('open');
+    document.getElementById('settings-overlay').classList.add('open');
+  });
+  document.getElementById('btn-close-settings').addEventListener('click', closeSettings);
+  document.getElementById('settings-overlay').addEventListener('click', closeSettings);
+
+  // Settings toggles
+  ['setting-autoadvance', 'setting-warn5', 'setting-warn1'].forEach(id => {
+    document.getElementById(id).addEventListener('click', function() {
+      this.classList.toggle('on');
+      this.setAttribute('aria-checked', this.classList.contains('on'));
+    });
+  });
+
+  // Export buttons
+  document.getElementById('btn-export-json').addEventListener('click', exportJSON);
+  document.getElementById('btn-export-md').addEventListener('click', exportMarkdown);
+  document.getElementById('btn-print').addEventListener('click', () => window.print());
+  document.getElementById('btn-copy-md').addEventListener('click', () => {
+    // Generate MD and copy
+    let md = `# ${state.recipe.batchName} — ${state.recipe.brewDate}\n\n`;
+    state.schedule.forEach(s => {
+      const actual = s.actualDurationMin != null ? fmtDuration(s.actualDurationMin) : '—';
+      md += `- **${s.name}**: ${fmtDuration(s.durationMin)} → ${actual} (${s.status})\n`;
+    });
+    navigator.clipboard.writeText(md).then(() => {
+      const btn = document.getElementById('btn-copy-md');
+      btn.textContent = '✓ Copied!';
+      setTimeout(() => btn.textContent = '📋 Copy to Clipboard', 2000);
+    });
+  });
+}
+
+function closeSettings() {
+  // Read settings from UI
+  state.settings.autoAdvance = document.getElementById('setting-autoadvance').classList.contains('on');
+  state.settings.warn5 = document.getElementById('setting-warn5').classList.contains('on');
+  state.settings.warn1 = document.getElementById('setting-warn1').classList.contains('on');
+  state.settings.volume = parseInt(document.getElementById('setting-volume').value) / 100;
+  Audio.volume = state.settings.volume;
+  state.settings.heatStrikeDur = parseInt(document.getElementById('setting-heat-strike').value) || 20;
+  state.settings.heatBoilDur = parseInt(document.getElementById('setting-heat-boil').value) || 15;
+  state.settings.chillDur = parseInt(document.getElementById('setting-chill-dur').value) || 20;
+  state.settings.cleanupDur = parseInt(document.getElementById('setting-cleanup-dur').value) || 30;
+  state.settings.tolTemp = parseFloat(document.getElementById('setting-tol-temp').value) || 2;
+  state.settings.tolGrav = parseFloat(document.getElementById('setting-tol-grav').value) || 0.002;
+  state.settings.tolVol = parseFloat(document.getElementById('setting-tol-vol').value) || 0.25;
+  state.settings.tolPH = parseFloat(document.getElementById('setting-tol-ph').value) || 0.1;
+
+  document.getElementById('settings-drawer').classList.remove('open');
+  document.getElementById('settings-overlay').classList.remove('open');
+}
+
+function applyPreset(preset) {
+  const mashCard = document.getElementById('card-mash');
+  const spargeMethod = document.getElementById('sparge-method');
+
+  switch (preset) {
+    case 'allgrain':
+      mashCard.classList.remove('hidden');
+      spargeMethod.value = 'batch';
+      spargeMethod.dispatchEvent(new Event('change'));
+      break;
+    case 'biab':
+      mashCard.classList.remove('hidden');
+      spargeMethod.value = 'none';
+      spargeMethod.dispatchEvent(new Event('change'));
+      break;
+    case 'extract':
+      mashCard.classList.add('hidden');
+      break;
+    case 'partialmash':
+      mashCard.classList.remove('hidden');
+      spargeMethod.value = 'batch';
+      spargeMethod.dispatchEvent(new Event('change'));
+      break;
+  }
+}
+
+function addRepeatableRow(listId, type) {
+  const list = document.getElementById(listId);
+  const row = document.createElement('div');
+  row.className = 'repeatable-row';
+
+  if (type === 'mash') {
+    row.innerHTML = `
+      <div class="form-group" style="flex:2">
+        <label>Step Name</label>
+        <input type="text" class="mash-step-name" value="Step ${list.children.length + 1}">
+      </div>
+      <div class="form-group">
+        <label>Temp</label>
+        <input type="number" class="mash-step-temp" value="152" min="100" max="212" step="1">
+      </div>
+      <div class="form-group">
+        <label>Duration (min)</label>
+        <input type="number" class="mash-step-dur" value="15" min="1" max="300" step="1">
+      </div>
+      <button class="btn btn-icon btn-remove" title="Remove" aria-label="Remove mash step">✕</button>`;
+  } else if (type === 'hop') {
+    row.innerHTML = `
+      <div class="form-group" style="flex:2">
+        <label>Hop Name</label>
+        <input type="text" class="hop-name" placeholder="e.g. Centennial">
+      </div>
+      <div class="form-group">
+        <label>Amount</label>
+        <input type="number" class="hop-amount" value="1" min="0" step="0.25">
+      </div>
+      <div class="form-group">
+        <label>Unit</label>
+        <select class="hop-unit"><option value="oz">oz</option><option value="g">g</option></select>
+      </div>
+      <div class="form-group">
+        <label>Time (min left)</label>
+        <input type="number" class="hop-time" value="15" min="0" max="180" step="1">
+      </div>
+      <button class="btn btn-icon btn-remove" title="Remove" aria-label="Remove hop">✕</button>`;
+  } else if (type === 'other') {
+    row.innerHTML = `
+      <div class="form-group" style="flex:2">
+        <label>Name</label>
+        <input type="text" class="other-name" placeholder="e.g. Irish Moss">
+      </div>
+      <div class="form-group">
+        <label>Amount</label>
+        <input type="text" class="other-amount" placeholder="1 tsp">
+      </div>
+      <div class="form-group">
+        <label>Time (min left)</label>
+        <input type="number" class="other-time" value="15" min="0" max="180" step="1">
+      </div>
+      <button class="btn btn-icon btn-remove" title="Remove" aria-label="Remove addition">✕</button>`;
+  }
+
+  list.appendChild(row);
+}
+
+
+// ---- INIT ----
+document.addEventListener('DOMContentLoaded', initSetup);
+</script>
+</body>
+</html>
